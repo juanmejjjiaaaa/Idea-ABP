@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoCampus - Clasificación Inteligente</title>
+    
+    <!-- Fonts -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/index.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        eco: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            900: '#14532d',
+                        },
+                        waste: {
+                            organic: '#84cc16',
+                            recyclable: '#3b82f6',
+                            hazardous: '#ef4444',
+                            general: '#6b7280'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #f3f4f6;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .bin-zone {
+            transition: all 0.2s;
+            border: 2px dashed #cbd5e1;
+        }
+        .bin-zone.active {
+            border-color: #22c55e;
+            background-color: #f0fdf4;
+            transform: scale(1.05);
+        }
+        .waste-item {
+            cursor: grab;
+            transition: transform 0.2s;
+        }
+        .waste-item:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm z-20 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-eco-500 rounded-full flex items-center justify-center text-white font-bold text-xl">
+                        <i class="fa-solid fa-leaf"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900 tracking-tight">EcoCampus</h1>
+                        <p class="text-xs text-slate-500">Universidad Sostenible</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="hidden md:flex flex-col items-end">
+                        <span class="text-sm font-semibold">Estudiante Demo</span>
+                        <span class="text-xs text-eco-600 font-medium">Nivel: Guardabosques</span>
+                    </div>
+                    <img src="https://ui-avatars.com/api/?name=Estudiante+Demo&background=22c55e&color=fff" alt="User" class="h-10 w-10 rounded-full border-2 border-white shadow-sm">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar Navigation -->
+        <nav class="w-20 md:w-64 bg-white border-r border-slate-200 flex flex-col justify-between py-6 z-10 hidden md:flex">
+            <div class="space-y-2 px-4">
+                <button onclick="switchTab('classify')" id="nav-classify" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg bg-eco-50 text-eco-700 transition-colors">
+                    <i class="fa-solid fa-recycle w-5 text-center"></i>
+                    <span class="hidden md:inline">Clasificar</span>
+                </button>
+                <button onclick="switchTab('footprint')" id="nav-footprint" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                    <span class="hidden md:inline">Mi Huella</span>
+                </button>
+                <button onclick="switchTab('stats')" id="nav-stats" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i class="fa-solid fa-chart-line w-5 text-center"></i>
+                    <span class="hidden md:inline">Estadísticas</span>
+                </button>
+                <button onclick="switchTab('ranking')" id="nav-ranking" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
+                    <i class="fa-solid fa-trophy w-5 text-center"></i>
+                    <span class="hidden md:inline">Ranking</span>
+                </button>
+            </div>
+            
+            <div class="px-4">
+                <div class="bg-gradient-to-br from-eco-500 to-emerald-700 rounded-xl p-4 text-white shadow-lg">
+                    <p class="text-xs font-medium opacity-90 mb-1">Puntos Eco</p>
+                    <p class="text-2xl font-bold" id="sidebar-score">1,240</p>
+                    <div class="mt-2 w-full bg-white/20 rounded-full h-1.5">
+                        <div class="bg-white h-1.5 rounded-full" style="width: 70%"></div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Mobile Nav Bottom -->
+        <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50 flex justify-around py-3 pb-safe">
+            <button onclick="switchTab('classify')" class="flex flex-col items-center text-eco-600">
+                <i class="fa-solid fa-recycle text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Clasificar</span>
+            </button>
+            <button onclick="switchTab('footprint')" class="flex flex-col items-center text-slate-400">
+                <i class="fa-solid fa-chart-pie text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Huella</span>
+            </button>
+            <button onclick="switchTab('stats')" class="flex flex-col items-center text-slate-400">
+                <i class="fa-solid fa-chart-line text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Stats</span>
+            </button>
+            <button onclick="switchTab('ranking')" class="flex flex-col items-center text-slate-400">
+                <i class="fa-solid fa-trophy text-xl mb-1"></i>
+                <span class="text-[10px] font-medium">Ranking</span>
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 pb-24 md:pb-8 relative">
+            
+            <!-- Background Image Overlay -->
+            <div class="absolute inset-0 z-0 opacity-5 pointer-events-none" style="background-image: url('https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/18c0cda88-b868-4cb8-9cd4-0a6375cc47e6.png'); background-size: cover; background-position: center;"></div>
+
+            <!-- SECTION: CLASSIFY -->
+            <div id="section-classify" class="section-content fade-in max-w-5xl mx-auto relative z-10">
+                <div class="mb-6 flex justify-between items-end">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-900">Clasificación de Residuos</h2>
+                        <p class="text-slate-500 mt-1">Selecciona el residuo y colócalo en el contenedor correcto.</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Racha Actual</span>
+                        <span class="text-2xl font-bold text-eco-600" id="streak-display">0</span>
+                    </div>
+                </div>
+
+                <!-- Game Area -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 min-h-[500px] flex flex-col">
+                    
+                    <!-- Current Item Display -->
+                    <div class="flex-1 flex flex-col items-center justify-center mb-8">
+                        <div class="relative group">
+                            <div class="absolute inset-0 bg-eco-100 rounded-full blur-xl opacity-50 group-hover:opacity-75 transition-opacity"></div>
+                            <img id="current-waste-img" src="" alt="Residuo" class="relative w-48 h-48 object-contain drop-shadow-lg transition-transform duration-300 hover:scale-105">
+                            <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-white px-4 py-1 rounded-full shadow-md text-sm font-bold text-slate-700 whitespace-nowrap" id="current-waste-name">
+                                Cargando...
+                            </div>
+                        </div>
+                        <p class="mt-8 text-slate-500 text-center max-w-md" id="waste-hint">
+                            <i class="fa-regular fa-lightbulb mr-2"></i>¿Sabías que este residuo tarda años en degradarse si no se trata correctamente?
+                        </p>
+                    </div>
+
+                    <!-- Bins -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <!-- Organic Bin -->
+                        <div onclick="checkAnswer('organic')" class="bin-zone bg-white rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-eco-500 group">
+                            <img src="https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1c75edbea-1df9-4faf-8419-6411d2c98171.png" class="w-16 h-16 mb-2 object-contain">
+                            <span class="font-bold text-slate-700 group-hover:text-eco-600">Orgánico</span>
+                            <span class="text-xs text-slate-400 mt-1">Restos de comida</span>
+                        </div>
+                        <!-- Recyclable Bin -->
+                        <div onclick="checkAnswer('recyclable')" class="bin-zone bg-white rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 group">
+                            <img src="https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1a0cdc885-0b94-48f8-b8a9-248930776f1a.png" class="w-16 h-16 mb-2 object-contain">
+                            <span class="font-bold text-slate-700 group-hover:text-blue-600">Reciclable</span>
+                            <span class="text-xs text-slate-400 mt-1">Plástico, Papel, Vidrio</span>
+                        </div>
+                        <!-- Hazardous Bin -->
+                        <div onclick="checkAnswer('hazardous')" class="bin-zone bg-white rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-red-500 group">
+                            <img src="https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/17b0c9bf8-c41b-4747-a6e0-6523e8095143.png" class="w-16 h-16 mb-2 object-contain">
+                            <span class="font-bold text-slate-700 group-hover:text-red-600">Peligroso</span>
+                            <span class="text-xs text-slate-400 mt-1">Baterías, Químicos</span>
+                        </div>
+                        <!-- General Bin -->
+                        <div onclick="checkAnswer('general')" class="bin-zone bg-white rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:border-slate-500 group">
+                            <img src="https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1b6cbd840-78b4-426d-a600-d9a292cfa4c7.png" class="w-16 h-16 mb-2 object-contain">
+                            <span class="font-bold text-slate-700 group-hover:text-slate-600">No Reciclable</span>
+                            <span class="text-xs text-slate-400 mt-1">Basura general</span>
+                        </div>
+                    </div>
+
+                    <!-- Feedback Toast -->
+                    <div id="feedback-toast" class="fixed bottom-20 md:bottom-10 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full shadow-xl text-white font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span id="feedback-text">¡Correcto!</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: FOOTPRINT -->
+            <div id="section-footprint" class="section-content hidden fade-in max-w-6xl mx-auto relative z-10">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Huella de Carbono Personal</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <!-- Metric Card 1 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-slate-500 text-sm font-medium">CO₂ Evitado (Semana)</h3>
+                            <div class="p-2 bg-green-100 rounded-lg text-green-600"><i class="fa-solid fa-arrow-trend-down"></i></div>
+                        </div>
+                        <p class="text-3xl font-bold text-slate-800">2.4 kg</p>
+                        <p class="text-xs text-green-600 mt-2 font-medium">+12% vs semana anterior</p>
+                    </div>
+                    <!-- Metric Card 2 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-slate-500 text-sm font-medium">Residuos Desviados</h3>
+                            <div class="p-2 bg-blue-100 rounded-lg text-blue-600"><i class="fa-solid fa-recycle"></i></div>
+                        </div>
+                        <p class="text-3xl font-bold text-slate-800">15 items</p>
+                        <p class="text-xs text-slate-400 mt-2">Objetos reciclados correctamente</p>
+                    </div>
+                    <!-- Metric Card 3 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-slate-500 text-sm font-medium">Impacto Total</h3>
+                            <div class="p-2 bg-orange-100 rounded-lg text-orange-600"><i class="fa-solid fa-globe"></i></div>
+                        </div>
+                        <p class="text-3xl font-bold text-slate-800">Bajo</p>
+                        <p class="text-xs text-slate-400 mt-2">Estás en el top 10% del campus</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Chart 1 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="font-bold text-slate-800 mb-4">Evolución Semanal (kg CO₂)</h3>
+                        <canvas id="footprintChart" height="250"></canvas>
+                    </div>
+                    <!-- Chart 2 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="font-bold text-slate-800 mb-4">Distribución de Residuos</h3>
+                        <canvas id="wasteDistChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: STATS -->
+            <div id="section-stats" class="section-content hidden fade-in max-w-5xl mx-auto relative z-10">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Estadísticas y Recomendaciones</h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Pollution Reduction -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="font-bold text-slate-800 mb-6">Reducción de Contaminación</h3>
+                        
+                        <div class="space-y-6">
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="font-medium text-slate-600">Plásticos en vertedero</span>
+                                    <span class="font-bold text-slate-800">-45%</span>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-2.5">
+                                    <div class="bg-blue-500 h-2.5 rounded-full" style="width: 45%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="font-medium text-slate-600">Emisiones Orgánicas (Metano)</span>
+                                    <span class="font-bold text-slate-800">-28%</span>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-2.5">
+                                    <div class="bg-green-500 h-2.5 rounded-full" style="width: 28%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="font-medium text-slate-600">Residuos Peligrosos</span>
+                                    <span class="font-bold text-slate-800">-12%</span>
+                                </div>
+                                <div class="w-full bg-slate-100 rounded-full h-2.5">
+                                    <div class="bg-red-500 h-2.5 rounded-full" style="width: 12%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <div class="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-2xl shadow-lg text-white">
+                        <h3 class="font-bold mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles text-yellow-400"></i> Recomendaciones IA
+                        </h3>
+                        <ul class="space-y-4">
+                            <li class="flex gap-3 items-start">
+                                <div class="mt-1 w-2 h-2 rounded-full bg-yellow-400 flex-shrink-0"></div>
+                                <p class="text-sm text-slate-300">Has generado muchos residuos de papel esta semana. Intenta configurar tu cuenta para recibir facturas digitales.</p>
+                            </li>
+                            <li class="flex gap-3 items-start">
+                                <div class="mt-1 w-2 h-2 rounded-full bg-yellow-400 flex-shrink-0"></div>
+                                <p class="text-sm text-slate-300">Lleva tu propia taza al café de la facultad de Ingeniería. ¡Ahorrarás 0.2kg de CO₂ al mes!</p>
+                            </li>
+                            <li class="flex gap-3 items-start">
+                                <div class="mt-1 w-2 h-2 rounded-full bg-yellow-400 flex-shrink-0"></div>
+                                <p class="text-sm text-slate-300">Excelente trabajo separando las pilas. Sigue así para proteger los suelos del campus.</p>
+                            </li>
+                        </ul>
+                        <button class="mt-6 w-full py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm font-medium transition-colors border border-white/10">
+                            Ver todas las recomendaciones
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION: RANKING -->
+            <div id="section-ranking" class="section-content hidden fade-in max-w-4xl mx-auto relative z-10">
+                <h2 class="text-2xl font-bold text-slate-900 mb-6">Ranking Universitario</h2>
+                
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Posición</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Facultad / Usuario</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Puntos Eco</th>
+                                    <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Nivel</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <!-- Row 1 -->
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-yellow-100 text-yellow-700 font-bold text-sm">1</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <div class="h-10 w-10 flex-shrink-0 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold">I</div>
+                                            <div class="ml-4">
+                                                <div class="text-sm font-medium text-slate-900">Ingeniería Ambiental</div>
+                                                <div class="text-xs text-slate-500">Promedio Fac.</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-slate-900">9,850</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Maestro Eco</span>
+                                    </td>
+                                </tr>
+                                <!-- Row 2 -->
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-bold text-sm">2</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <div class="h-10 w-10 flex-shrink-0 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 font-bold">M</div>
+                                            <div class="ml-4">
+                                                <div class="text-sm font-medium text-slate-900">Medicina</div>
+                                                <div class="text-xs text-slate-500">Promedio Fac.</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-slate-900">8,420</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Guardabosques</span>
+                                    </td>
+                                </tr>
+                                <!-- Row 3 (User) -->
+                                <tr class="bg-eco-50 hover:bg-eco-100 transition-colors border-l-4 border-eco-500">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-eco-200 text-eco-800 font-bold text-sm">14</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <img src="https://ui-avatars.com/api/?name=Estudiante+Demo&background=22c55e&color=fff" class="h-10 w-10 rounded-full">
+                                            <div class="ml-4">
+                                                <div class="text-sm font-medium text-slate-900">Tú (Arquitectura)</div>
+                                                <div class="text-xs text-slate-500">Usuario Individual</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-slate-900">1,240</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-slate-200 text-slate-800">Novato</span>
+                                    </td>
+                                </tr>
+                                <!-- Row 4 -->
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-orange-100 text-orange-800 font-bold text-sm">3</span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <div class="h-10 w-10 flex-shrink-0 bg-orange-100 rounded-full flex items-center justify-center text-orange-600 font-bold">D</div>
+                                            <div class="ml-4">
+                                                <div class="text-sm font-medium text-slate-900">Derecho</div>
+                                                <div class="text-xs text-slate-500">Promedio Fac.</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-slate-900">7,100</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-right">
+                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Guardabosques</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const wasteItems = [
+            { id: 1, name: "Cáscara de Banana", category: "organic", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1c75edbea-1df9-4faf-8419-6411d2c98171.png", hint: "Los restos de fruta son perfectos para compostaje." },
+            { id: 2, name: "Botella de Plástico", category: "recyclable", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1a0cdc885-0b94-48f8-b8a9-248930776f1a.png", hint: "Recuerda enjuagarla antes de reciclar." },
+            { id: 3, name: "Pila Usada", category: "hazardous", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/17b0c9bf8-c41b-4747-a6e0-6523e8095143.png", hint: "Nunca tires pilas a la basura común, contaminan el agua." },
+            { id: 4, name: "Papel Arrugado", category: "recyclable", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1a0cdc885-0b94-48f8-b8a9-248930776f1a.png", hint: "El papel se puede reciclar hasta 7 veces." },
+            { id: 5, name: "Bolsa de Basura", category: "general", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1b6cbd840-78b4-426d-a600-d9a292cfa4c7.png", hint: "Las bolsas sucias van al contenedor gris/general." },
+            { id: 6, name: "Restos de Manzana", category: "organic", img: "https://image.qwenlm.ai/public_source/d3173df6-3ce2-49fb-8a37-cf5239676546/1c75edbea-1df9-4faf-8419-6411d2c98171.png", hint: "Ideal para generar abono natural." }
+        ];
+
+        let currentItemIndex = 0;
+        let score = 1240;
+        let streak = 0;
+
+        // --- NAVIGATION ---
+        function switchTab(tabId) {
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            // Show target section
+            document.getElementById(`section-${tabId}`).classList.remove('hidden');
+            
+            // Update Nav Styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-eco-50', 'text-eco-700');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-50');
+            });
+            
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if(activeBtn) {
+                activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
+                activeBtn.classList.add('bg-eco-50', 'text-eco-700');
+            }
+
+            // Init charts if needed
+            if(tabId === 'footprint') initCharts();
+        }
+
+        // --- GAME LOGIC ---
+        function loadItem() {
+            const item = wasteItems[currentItemIndex];
+            document.getElementById('current-waste-img').src = item.img;
+            document.getElementById('current-waste-name').innerText = item.name;
+            document.getElementById('waste-hint').innerHTML = `<i class="fa-regular fa-lightbulb mr-2"></i>${item.hint}`;
+        }
+
+        function checkAnswer(selectedCategory) {
+            const item = wasteItems[currentItemIndex];
+            const feedbackToast = document.getElementById('feedback-toast');
+            const feedbackText = document.getElementById('feedback-text');
+            const icon = feedbackToast.querySelector('i');
+
+            if (selectedCategory === item.category) {
+                // Correct
+                streak++;
+                score += 50;
+                document.getElementById('streak-display').innerText = streak;
+                document.getElementById('sidebar-score').innerText = score.toLocaleString();
+                
+                feedbackText.innerText = "¡Correcto! +50 Puntos";
+                feedbackToast.classList.remove('bg-red-500');
+                feedbackToast.classList.add('bg-green-600');
+                icon.className = "fa-solid fa-circle-check";
+            } else {
+                // Incorrect
+                streak = 0;
+                document.getElementById('streak-display').innerText = streak;
+                
+                feedbackText.innerText = "Ups, intenta de nuevo";
+                feedbackToast.classList.remove('bg-green-600');
+                feedbackToast.classList.add('bg-red-500');
+                icon.className = "fa-solid fa-circle-xmark";
+            }
+
+            // Show Toast
+            feedbackToast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                feedbackToast.classList.add('translate-y-20', 'opacity-0');
+            }, 2000);
+
+            // Next Item
+            currentItemIndex = (currentItemIndex + 1) % wasteItems.length;
+            setTimeout(loadItem, 500);
+        }
+
+        // --- CHARTS ---
+        let footprintChartInstance = null;
+        let wasteDistInstance = null;
+
+        function initCharts() {
+            const ctx1 = document.getElementById('footprintChart').getContext('2d');
+            const ctx2 = document.getElementById('wasteDistChart').getContext('2d');
+
+            if(footprintChartInstance) footprintChartInstance.destroy();
+            if(wasteDistInstance) wasteDistInstance.destroy();
+
+            // Line Chart
+            footprintChartInstance = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+                    datasets: [{
+                        label: 'Kg CO₂ Evitado',
+                        data: [0.2, 0.5, 0.3, 0.8, 0.6, 1.2, 0.9],
+                        borderColor: '#22c55e',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } }
+                }
+            });
+
+            // Doughnut Chart
+            wasteDistInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Orgánico', 'Reciclable', 'Peligroso', 'General'],
+                    datasets: [{
+                        data: [35, 45, 5, 15],
+                        backgroundColor: ['#84cc16', '#3b82f6', '#ef4444', '#6b7280'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+        }
+
+        // Initialize
+        loadItem();
+        // Init charts hidden to prevent render issues, will init on tab switch
+    </script>
+</body>
+</html>
+
